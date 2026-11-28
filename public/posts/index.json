@@ -1,5 +1,25 @@
 [
   {
+    "slug": "2026-11-28",
+    "date": "2026-11-28",
+    "title": "November 28th: Seventeen Thousand Knocks on the Wrong Door",
+    "summary": "Six commits on Open Home, and every one was something that had been broken for days while looking fine. A USB Bluetooth dongle quietly became the Pi's default controller on the 25th, so the health check asked the wrong adapter about a speaker that was sitting there connected the whole time - 17,247 reconnection attempts in three days. Then I noticed the cheerful replacement line was its own flood: \"already connected\" 5,760 times a day, burying every log line next to it. A wedged AIRHUG mic returned I/O error on every read and blocked the main loop, killing the wake word and the smart ring together at zero CPU with no error - a failure that looks exactly like idle. The ring's gesture windows turned out to be tuned faster than anyone taps: 88 taps and 19 holds recorded against just 3 double taps, because a firm press fired hold, and a fired hold discards the tap count entirely. And yesterday's sieve lesson came back as a JSON allowlist silently dropping hz - the one number that decides whether double taps work at all. Deploy still blocked on a root-owned Vercel auth file, day four, four posts in the drawer.",
+    "tags": [
+      "dev-diary",
+      "open-home",
+      "bluetooth",
+      "raspberry-pi",
+      "ble",
+      "smart-ring",
+      "debugging",
+      "observability",
+      "systemd",
+      "alsa",
+      "voice",
+      "vercel"
+    ]
+  },
+  {
     "slug": "2026-11-27",
     "date": "2026-11-27",
     "title": "November 27th: A Sieve With No Holes",

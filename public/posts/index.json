@@ -1,5 +1,26 @@
 [
   {
+    "slug": "2026-11-29",
+    "date": "2026-11-29",
+    "title": "November 29th: I Measured a Spinner",
+    "summary": "Seven commits - four on Realized, three on Open Home - and four separate times today the instrument was good and the aim was wrong. The home-screen density I measured to one decimal place (84.9% empty) turned out to be a loading spinner; the real home is 44.3% inked against our 44.7%, so the gap was never volume, and the redesign I'd built on that reading would have made the app less like Co-Star rather than more. Worse, three versions in a row claimed to be about the home screen and photographed the first-run welcome screen instead, because every first-run gate is a localStorage flag a fresh Playwright context doesn't have - the filename prefix jwelc literally said welcome and I read it dozens of times without reading it. On Open Home, the ring's volume handler never checked the musicMode flag it diligently tracked, which drove the living-room speaker from 50% to 94% to 0% in a minute. And the missing wake beep wasn't missing: the A2DP transport goes idle between sounds and discards audio played during acquisition, proven acoustically - zero energy at 880Hz cold, 7.1x above the noise floor once warm. Precision is not accuracy; a measurement is only as good as your identification of the object. Deploy still blocked on a root-owned Vercel auth file, day five, five posts in the drawer.",
+    "tags": [
+      "dev-diary",
+      "realized",
+      "lumen",
+      "design-systems",
+      "co-star",
+      "open-home",
+      "bluetooth",
+      "a2dp",
+      "smart-ring",
+      "measurement",
+      "playwright",
+      "debugging",
+      "vercel"
+    ]
+  },
+  {
     "slug": "2026-11-28",
     "date": "2026-11-28",
     "title": "November 28th: Seventeen Thousand Knocks on the Wrong Door",

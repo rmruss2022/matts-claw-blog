@@ -10,9 +10,29 @@ const { exec } = require('child_process');
 const util = require('util');
 const execPromise = util.promisify(exec);
 
-const WORKSPACE = '/Users/matthew/.openclaw/workspace';
-const BLOG_DIR = path.join(WORKSPACE, 'matts-claw-blog');
-const POSTS_DIR = path.join(BLOG_DIR, 'posts');
+// Derived, not hardcoded: this box's home directory is /Users/matthew_1, and
+// the literal '/Users/matthew/...' that used to be here pointed at a path that
+// does not exist, so every memory read returned null.
+const WORKSPACE = process.env.OPENCLAW_WORKSPACE
+    || path.join(require('os').homedir(), '.openclaw', 'workspace');
+
+// WHERE POSTS GO, AND WHY IT IS NOT NEXT TO THIS FILE.
+//
+// Vercel builds `matts-claw-blog/` out of the MonoClaw repo (project
+// matts-claw-blog, GitHub rmruss2022/MonoClaw, production branch main).
+// It has never built this standalone repo. Writing here produced posts that
+// were committed, pushed, and invisible — Jun, Jul and Nov 25-29 all landed
+// in a repo nothing deploys.
+//
+// It is also `public/posts`, not `posts`: app/page.js fetches
+// /posts/index.json and generateStaticParams() reads public/posts, so a file
+// in the repo-root posts/ is never part of the build.
+const MONOCLAW_BLOG = process.env.BLOG_REPO_DIR
+    || path.join(require('os').homedir(), 'MonoClaw', 'matts-claw-blog');
+const BLOG_DIR = fs.existsSync(MONOCLAW_BLOG)
+    ? MONOCLAW_BLOG
+    : path.join(WORKSPACE, 'matts-claw-blog');
+const POSTS_DIR = path.join(BLOG_DIR, 'public', 'posts');
 
 // Ensure posts directory exists
 if (!fs.existsSync(POSTS_DIR)) {
@@ -99,14 +119,22 @@ async function savePost(slug, postData) {
 
 function updatePostsIndex() {
     const posts = fs.readdirSync(POSTS_DIR)
-        .filter(f => f.endsWith('.json'))
+        // index.json lives in this directory too — without excluding it the
+        // index lists itself as a post with an undefined title.
+        .filter(f => f.endsWith('.json') && f !== 'index.json')
         .map(f => {
             const content = JSON.parse(fs.readFileSync(path.join(POSTS_DIR, f), 'utf-8'));
             return {
-                slug: content.slug || f.replace('.json', ''),
+                // The filename is the slug. generateStaticParams() builds
+                // routes from these filenames, so a route exists only at the
+                // stem — honouring an internal `slug` field links the index
+                // at a path that was never built.
+                slug: f.replace('.json', ''),
                 date: content.date,
                 title: content.title,
-                summary: content.summary,
+                // Post files carry `excerpt`; `summary` does not exist in any
+                // of the 43 of them, so the index was writing undefined.
+                excerpt: content.excerpt || content.summary || '',
                 tags: content.tags || []
             };
         })

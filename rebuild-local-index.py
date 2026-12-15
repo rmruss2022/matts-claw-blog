@@ -5,7 +5,7 @@ Derived from disk every time, never appended to. The filename stem is the slug:
 app/post/[slug]/page.js builds routes from the filenames, so any internal "slug"
 field would link to a route that was never generated.
 """
-import json, pathlib
+import datetime, json, pathlib
 
 base = pathlib.Path.home() / ".openclaw/workspace/matts-claw-blog"
 merged = {}
@@ -42,4 +42,7 @@ assert len(check) == len(idx), "index roundtrip length mismatch"
 slugs = [e["slug"] for e in check]
 assert len(slugs) == len(set(slugs)), "duplicate slugs in index"
 print(f"index.json: {len(check)} entries, newest {check[0]['slug']} ({check[0]['title'][:60]})")
-print("2026-12-14 present:", "2026-12-14" in slugs)
+# Dynamic, not a hardcoded date: a pinned slug here printed "present: True" for
+# an older post and told us nothing about the one just written.
+today = datetime.date.today().isoformat()
+print(f"{today} present:", today in slugs)

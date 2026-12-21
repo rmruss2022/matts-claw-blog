@@ -83,14 +83,83 @@ PY
 
 cd "$WT"
 if [ -z "$(git status --porcelain -- "$SUBDIR")" ]; then
-    echo "Nothing new to publish — site is already current"
-    exit 0
+    # NOT an early exit any more. "No diff against origin/main" says the SOURCE
+    # is current; it says nothing about what the site serves. A failed or
+    # never-triggered Vercel build leaves the source current and the site stale,
+    # and this branch used to report that as success and exit 0.
+    echo "Nothing new to push — source already matches $BRANCH. Verifying live site anyway."
+else
+    git status --porcelain -- "$SUBDIR" | sed 's/^/  /'
+    git add "$SUBDIR"
+    git commit -q -m "blog: publish $(date '+%Y-%m-%d')"
+    git push -q origin "HEAD:$BRANCH"
+    echo "Pushed to $BRANCH."
 fi
 
-git status --porcelain -- "$SUBDIR" | sed 's/^/  /'
-git add "$SUBDIR"
-git commit -q -m "blog: publish $(date '+%Y-%m-%d')"
-git push -q origin "HEAD:$BRANCH"
+# WHY THIS NO LONGER STOPS AT THE PUSH
+#
+# This script used to end by printing "Vercel builds matts-claw-blog
+# automatically" and "Live in a minute or two" — two claims it never measured.
+# On 2026-12-21 the push landed correctly on origin/main (file present in the
+# tree, index.json newest = that day) and Vercel created NO deployment at all:
+# `vercel ls matts-claw-blog` showed the newest deployment was 3h old and the
+# newest *Production* one 14h old, while the live site kept serving the
+# previous day's 63-entry index for 17+ minutes. The GitHub integration simply
+# did not fire. "Pushed" is a claim about a git ref, not about a running site.
+#
+# So: assert the live site actually serves the newest slug, and if it does not,
+# publish from the CLI. The worktree is still pinned to origin/main here (the
+# EXIT trap cleans it up after), so the CLI deploys exactly what was pushed.
+#
+# NOTE: the Vercel project's Root Directory is "matts-claw-blog", so the CLI
+# must run from the REPO ROOT, not from that subdirectory. Running it from the
+# subdirectory fails with 'path "…/matts-claw-blog/matts-claw-blog" does not
+# exist'.
 
-echo "Pushed to $BRANCH — Vercel builds matts-claw-blog automatically."
-echo "Live in a minute or two: https://matts-claw-blog.vercel.app"
+SITE="https://matts-claw-blog.vercel.app"
+NEWEST="$(python3 - "$DEST/index.json" <<'PY'
+import json, sys
+print(json.load(open(sys.argv[1]))[0]["slug"])
+PY
+)"
+echo "Waiting for $SITE to serve newest slug: $NEWEST"
+
+live_newest() {
+    curl -fsS --max-time 20 "$SITE/posts/index.json" 2>/dev/null \
+      | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["slug"])' 2>/dev/null \
+      || echo "unreadable"
+}
+
+published=0
+for _ in $(seq 1 10); do          # ~3 min; normal lag has been ~45 s
+    if [ "$(live_newest)" = "$NEWEST" ]; then published=1; break; fi
+    sleep 18
+done
+
+if [ "$published" -ne 1 ]; then
+    echo "Git push did NOT produce a live build — deploying from the CLI instead."
+    if ! command -v vercel >/dev/null 2>&1; then
+        echo "vercel CLI not installed; cannot publish. Site is STALE." >&2
+        exit 3
+    fi
+    ( cd "$WT" \
+      && vercel link --yes --project matts-claw-blog >/dev/null \
+      && vercel --prod --yes ) || { echo "CLI deploy failed. Site is STALE." >&2; exit 4; }
+
+    for _ in $(seq 1 6); do
+        if [ "$(live_newest)" = "$NEWEST" ]; then published=1; break; fi
+        sleep 15
+    done
+fi
+
+if [ "$published" -ne 1 ]; then
+    echo "Deployed but $SITE still does not serve $NEWEST. Site is STALE." >&2
+    exit 5
+fi
+
+# Assert the post's own route exists too: the index can list a slug whose
+# static route was never generated, which renders as a 404 from the home page.
+CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE/post/$NEWEST")"
+[ "$CODE" = "200" ] || { echo "index lists $NEWEST but /post/$NEWEST returned $CODE" >&2; exit 6; }
+
+echo "VERIFIED LIVE: $SITE/post/$NEWEST (200), index newest = $NEWEST"

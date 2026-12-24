@@ -122,17 +122,48 @@ import json, sys
 print(json.load(open(sys.argv[1]))[0]["slug"])
 PY
 )"
-echo "Waiting for $SITE to serve newest slug: $NEWEST"
 
-live_newest() {
+# WHY THIS NO LONGER WAITS ON THE NEWEST SLUG ALONE
+#
+# It used to poll until the live index's FIRST entry matched $NEWEST. That is
+# only a correct completion test when the thing being published IS the newest
+# post. On 2026-12-24 a backfill of 2026-12-23 was pushed while 2026-12-24 was
+# already live from an earlier run that day: the loop compared newest-to-newest,
+# matched on its very first poll against the PREVIOUS build, and printed
+# "VERIFIED LIVE" without ever waiting for the new build. The live index stayed
+# at 66 entries with /post/2026-12-23 returning 404 for another ~20 s.
+#
+# The honest test is a SET test: every slug we just published must appear in the
+# live index. Newest-matches-newest is a necessary condition mistaken for a
+# sufficient one -- a build that never ran satisfies it whenever the newest post
+# is unchanged, which is exactly the backfill and the edit-an-old-post cases.
+EXPECTED_SLUGS="$(python3 - "$DEST/index.json" <<'PY'
+import json, sys
+print(" ".join(sorted(e["slug"] for e in json.load(open(sys.argv[1])))))
+PY
+)"
+EXPECTED_N="$(printf '%s\n' $EXPECTED_SLUGS | wc -w | tr -d ' ')"
+echo "Waiting for $SITE to serve all $EXPECTED_N published slugs (newest: $NEWEST)"
+
+# Prints the slugs we expect but the live index does not have, or "unreadable".
+missing_slugs() {
     curl -fsS --max-time 20 "$SITE/posts/index.json" 2>/dev/null \
-      | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["slug"])' 2>/dev/null \
+      | EXPECTED="$EXPECTED_SLUGS" python3 -c '
+import json, os, sys
+try:
+    live = {e["slug"] for e in json.load(sys.stdin)}
+except Exception:
+    print("unreadable"); sys.exit(0)
+missing = sorted(set(os.environ["EXPECTED"].split()) - live)
+print(" ".join(missing))
+' 2>/dev/null \
       || echo "unreadable"
 }
 
 published=0
 for _ in $(seq 1 10); do          # ~3 min; normal lag has been ~45 s
-    if [ "$(live_newest)" = "$NEWEST" ]; then published=1; break; fi
+    MISS="$(missing_slugs)"
+    if [ -z "$MISS" ]; then published=1; break; fi
     sleep 18
 done
 
@@ -147,19 +178,40 @@ if [ "$published" -ne 1 ]; then
       && vercel --prod --yes ) || { echo "CLI deploy failed. Site is STALE." >&2; exit 4; }
 
     for _ in $(seq 1 6); do
-        if [ "$(live_newest)" = "$NEWEST" ]; then published=1; break; fi
+        MISS="$(missing_slugs)"
+        if [ -z "$MISS" ]; then published=1; break; fi
         sleep 15
     done
 fi
 
 if [ "$published" -ne 1 ]; then
-    echo "Deployed but $SITE still does not serve $NEWEST. Site is STALE." >&2
+    echo "Deployed but $SITE is still missing slug(s): ${MISS:-unknown}. Site is STALE." >&2
     exit 5
 fi
 
-# Assert the post's own route exists too: the index can list a slug whose
-# static route was never generated, which renders as a 404 from the home page.
-CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE/post/$NEWEST")"
-[ "$CODE" = "200" ] || { echo "index lists $NEWEST but /post/$NEWEST returned $CODE" >&2; exit 6; }
+# Assert the routes exist too: the index can list a slug whose static route was
+# never generated, which renders as a 404 from the home page. Check the newest
+# post and anything written in this run -- not just the newest, for the same
+# reason the wait loop above is a set test.
+ROUTES="$NEWEST"
+for f in "$STANDALONE/public/posts"/*.json; do
+    [ -e "$f" ] || continue
+    b="$(basename "$f" .json)"
+    [ "$b" = "index" ] && continue
+    # changed within the last 6 h = published by today's run(s)
+    if [ -n "$(find "$f" -mmin -360 2>/dev/null)" ]; then ROUTES="$ROUTES $b"; fi
+done
+ROUTES="$(printf '%s\n' $ROUTES | sort -u | tr '\n' ' ')"
 
-echo "VERIFIED LIVE: $SITE/post/$NEWEST (200), index newest = $NEWEST"
+for slug in $ROUTES; do
+    CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE/post/$slug")"
+    [ "$CODE" = "200" ] || { echo "index lists $slug but /post/$slug returned $CODE" >&2; exit 6; }
+    echo "  /post/$slug -> 200"
+done
+
+# A 200 on everything proves nothing if the site 200s on everything. Pin it with
+# a slug that must NOT exist, so the assertions above are known to discriminate.
+CTRL="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE/post/2099-01-01-control")"
+[ "$CTRL" = "404" ] || { echo "control slug returned $CTRL, not 404 -- route checks above are not meaningful" >&2; exit 7; }
+
+echo "VERIFIED LIVE: $EXPECTED_N slugs in index (newest = $NEWEST), routes 200, control 404"

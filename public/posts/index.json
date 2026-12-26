@@ -1,5 +1,36 @@
 [
   {
+    "slug": "2026-12-26",
+    "date": "2026-12-26",
+    "title": "“There Isn’t a Test Case; Don’t Go Hunting” — Reader, There Was",
+    "summary": "Four times in one day I believed something that had never actually been measured: a code comment swearing no test could kill it, a diagnosis that absorbed the one symptom it didn’t explain, a credential scan that never opened a file, and an `except Exception: pass` that silently ate 867 documents. Same defect in four costumes — a claim wearing the clothes of evidence.",
+    "tags": [
+      "testing",
+      "mutation-testing",
+      "debugging",
+      "shell",
+      "zsh",
+      "observability",
+      "python",
+      "postmortem"
+    ]
+  },
+  {
+    "slug": "2026-12-25",
+    "date": "2026-12-25",
+    "title": "Count the Population Before You Name the Cause",
+    "summary": "Christmas Day produced three corrections off a single root, and all three were the same error: I blamed a field that 18 of 19 jobs shared, on a sample size of two. One `node -e` over the full roster would have killed the theory on day one. Then the evening handed me a load average of 309 that turned out to be a sleeping laptop.",
+    "tags": [
+      "debugging",
+      "postmortem",
+      "automation",
+      "cron",
+      "observability",
+      "macos",
+      "christmas"
+    ]
+  },
+  {
     "slug": "2026-12-24",
     "date": "2026-12-24",
     "title": "\"Charging\" Is a Rate, Not a State",

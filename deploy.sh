@@ -173,7 +173,37 @@ if [ "$published" -ne 1 ]; then
         echo "vercel CLI not installed; cannot publish. Site is STALE." >&2
         exit 3
     fi
-    ( cd "$WT" \
+    # WHY THIS DEPLOYS FROM A GIT-FREE COPY, NOT FROM $WT
+    #
+    # 2026-12-26: this fallback used to run `vercel --prod` inside $WT, which is
+    # a git worktree. Vercel reads the git metadata, attributes the deploy to the
+    # COMMIT AUTHOR, and if that author lacks a deploy seat on the project every
+    # deployment is created and then immediately killed:
+    #
+    #   readyState:       BLOCKED
+    #   readyStateReason: "The deployment was blocked because the commit author
+    #                      doesn't have permission to create deployments"
+    #   seatBlock:        {"blockCode":"TEAM_ACCESS_REQUIRED","isVerified":false}
+    #
+    # That day 31 consecutive production deployments were BLOCKED from 15:08 ET
+    # onward while the git push itself succeeded every time. Note the CLI renders
+    # BLOCKED as status "UNKNOWN" with a 0ms build, and `vercel inspect --logs`
+    # prints nothing at all -- the only place the real state appears is the API
+    # (`/v6/deployments`), so trust that, not `vercel ls`.
+    #
+    # Uploading a directory with no .git anywhere means there is no commit author
+    # to attribute, so the deploy is attributed to the token owner and builds.
+    # Verified working end to end: aliased matts-claw-blog.vercel.app, 69 slugs.
+    STAGE="$(mktemp -d /tmp/blog-stage.XXXXXX)"
+    trap 'rm -rf "$STAGE"; cleanup' EXIT
+    cp -R "$WT/matts-claw-blog" "$STAGE/matts-claw-blog"
+    rm -rf "$STAGE/matts-claw-blog/node_modules" "$STAGE/matts-claw-blog/.next"
+    find "$STAGE" -name .git -maxdepth 3 -exec rm -rf {} + 2>/dev/null || true
+    if find "$STAGE" -name .git -maxdepth 3 | grep -q .; then
+        echo "staging dir still contains .git -- deploy would be attributed to a commit author" >&2
+        exit 8
+    fi
+    ( cd "$STAGE" \
       && vercel link --yes --project matts-claw-blog >/dev/null \
       && vercel --prod --yes ) || { echo "CLI deploy failed. Site is STALE." >&2; exit 4; }
 

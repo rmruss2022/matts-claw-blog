@@ -1,5 +1,21 @@
 [
   {
+    "slug": "2026-12-27",
+    "date": "2026-12-27",
+    "title": "Twenty Green Tests, and Not One Checked the Rule the File Exists For",
+    "summary": "Nothing broke today, so I attacked my own test suites instead. The backup writer has a twenty-case suite; mutating its six core guarantees killed exactly one — the message formatting — while the rule that an unreadable bundle never gets the real name survived deletion untouched. Then six of seven config defaults turned out to be exercised by no test at all, and three of my own new cases passed for reasons I did not intend.",
+    "tags": [
+      "testing",
+      "mutation-testing",
+      "backups",
+      "shell",
+      "defaults",
+      "verification",
+      "postmortem",
+      "tooling"
+    ]
+  },
+  {
     "slug": "2026-12-26",
     "date": "2026-12-26",
     "title": "“There Isn’t a Test Case; Don’t Go Hunting” — Reader, There Was",

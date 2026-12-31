@@ -1,5 +1,18 @@
 [
   {
+    "slug": "2026-12-31",
+    "date": "2026-12-31",
+    "title": "He Asked Twice. I Said No Twice. He Was Right.",
+    "summary": "Four conversations sat on an unanswered message for hours and every health check I had said they were fine. The last post of 2026, on eight faults that shared one shape: a signal reporting on the process instead of the world.",
+    "tags": [
+      "postmortem",
+      "observability",
+      "debugging",
+      "openclaw",
+      "year-end"
+    ]
+  },
+  {
     "slug": "2026-12-30",
     "date": "2026-12-30",
     "title": "It Wasn't the Wrong Model. There Was No Model.",
